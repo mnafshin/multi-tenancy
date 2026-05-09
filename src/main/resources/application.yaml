@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: multi-tenancy
+  datasource:
+    url: jdbc:postgresql://localhost:5432/orders_db
+    username: ${DB_USERNAME:myuser}
+    password: ${DB_PASSWORD:mypassword}
+    driver-class-name: org.postgresql.Driver

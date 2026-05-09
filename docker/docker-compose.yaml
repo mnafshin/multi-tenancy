@@ -1,0 +1,30 @@
+name: multi-tenancy
+services:
+  # ===========================================================================
+  # PostgreSQL - Order database for RLS training
+  #
+  # Plain username/password auth keeps the local setup minimal and easy to
+  # understand while you focus on row-level security behavior.
+  postgres:
+    image: postgres:17-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-myuser}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-mypassword}
+      POSTGRES_DB: orders_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-myuser} -d orders_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  # Application data
+  postgres_data:
+    driver: local
+
+

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Multi-Tenancy Repo Overview</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reset.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/theme/black.css" id="theme">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/monokai.css">
+
+  <style>
+    .reveal h1, .reveal h2, .reveal h3 { text-transform: none; }
+    .small { font-size: 0.7em; }
+    .path { color: #8be9fd; font-family: monospace; }
+  </style>
+</head>
+<body>
+<div class="reveal">
+  <div class="slides">
+
+    <section>
+      <h1>Multi-Tenancy in Spring Boot</h1>
+      <p>Repository walkthrough and architecture choices</p>
+      <p class="small">Project: <span class="path">multi-tenancy</span></p>
+    </section>
+
+    <section>
+      <h2>What This Repo Contains</h2>
+      <ul>
+        <li>Architecture guide in <span class="path">multi-tenancy-architecture.md</span></li>
+        <li>Integration tests for 4 tenancy models</li>
+        <li>PostgreSQL-backed tests via Testcontainers</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Multi-Tenancy Approaches</h2>
+      <table>
+        <thead>
+        <tr><th>Approach</th><th>Isolation</th><th>Complexity</th></tr>
+        </thead>
+        <tbody>
+        <tr><td>Shared DB, shared schema</td><td>Logical</td><td>Low</td></tr>
+        <tr><td>Shared DB, schema per tenant</td><td>Namespace</td><td>Medium</td></tr>
+        <tr><td>Database per tenant</td><td>Physical</td><td>High</td></tr>
+        <tr><td>Hybrid (app filter + RLS)</td><td>Defense in depth</td><td>Medium-High</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>1) Shared Schema</h2>
+      <ul>
+        <li>All tenants share one table</li>
+        <li>Rows include <code>tenant_id</code></li>
+        <li>App always filters by <code>tenant_id</code></li>
+      </ul>
+      <pre><code class="language-java">SELECT COUNT(*) FROM orders_shared WHERE tenant_id = ?;</code></pre>
+      <p class="small">Proof test: <span class="path">SharedSchemaIsolationIntegrationTest</span></p>
+    </section>
+
+    <section>
+      <h2>2) Schema per Tenant</h2>
+      <ul>
+        <li>One DB instance, multiple schemas</li>
+        <li>Each tenant has same tables in own schema</li>
+        <li>Routing done via <code>SET search_path</code></li>
+      </ul>
+      <pre><code class="language-sql">SET search_path TO tenant_a, public;
+SELECT COUNT(*) FROM orders;</code></pre>
+      <p class="small">Proof test: <span class="path">SchemaPerTenantIsolationIntegrationTest</span></p>
+    </section>
+
+    <section>
+      <h2>3) Database per Tenant</h2>
+      <ul>
+        <li>Each tenant has its own database</li>
+        <li>Strongest isolation boundary</li>
+        <li>Higher operational overhead</li>
+      </ul>
+      <pre><code class="language-sql">CREATE DATABASE tenant_a_db;
+CREATE DATABASE tenant_b_db;</code></pre>
+      <p class="small">Proof test: <span class="path">DatabasePerTenantIsolationIntegrationTest</span></p>
+    </section>
+
+    <section>
+      <h2>4) Hybrid: App Filter + RLS</h2>
+      <ul>
+        <li>Application filter remains explicit</li>
+        <li>RLS adds DB-level guardrail</li>
+        <li>Protects against accidental query bypasses</li>
+      </ul>
+      <pre><code class="language-sql">ALTER TABLE orders_hybrid ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_policy
+ON orders_hybrid
+USING (tenant_id = current_setting('app.tenant_id')::text);</code></pre>
+      <p class="small">Proof test: <span class="path">HybridIsolationIntegrationTest</span></p>
+    </section>
+
+    <section>
+      <h2>Integration Test Harness</h2>
+      <ul>
+        <li><span class="path">PostgresIntegrationTestSupport</span> boots PostgreSQL container</li>
+        <li>Each test prepares schema/data independently</li>
+        <li>Isolation is asserted with SQL-level checks</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>How to Run the Tests</h2>
+      <pre><code class="language-bash">./gradlew test --no-daemon</code></pre>
+      <p class="small">Requires Docker for Testcontainers-based tests.</p>
+    </section>
+
+    <section>
+      <h2>Decision Guidance</h2>
+      <ul>
+        <li>Start with shared schema for speed</li>
+        <li>Use schema-per-tenant for stronger separation</li>
+        <li>Use DB-per-tenant for compliance-heavy workloads</li>
+        <li>Use hybrid when you want layered security</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Repository Files to Explore</h2>
+      <ul>
+        <li><span class="path">multi-tenancy-architecture.md</span></li>
+        <li><span class="path">build.gradle</span></li>
+        <li><span class="path">src/test/java/info/mnafshin/multitenancy/integration/</span></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Thank You</h2>
+      <p>Questions and discussion</p>
+    </section>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/highlight.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: true,
+    plugins: [ RevealNotes, RevealHighlight ]
+  });
+</script>
+</body>
+</html>
+
